@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图书详情 - 图书管理系统</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card" id="bookDetail">
+            <div class="empty">
+                <div class="empty-icon">📚</div>
+                <div class="empty-text">加载中...</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>💬 读者评论</span>
+            </div>
+            <div id="commentList">
+                <div class="empty">
+                    <div class="empty-icon">💬</div>
+                    <div class="empty-text">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化头部
+        initHeader();
+
+        const bookId = getQueryParam('id');
+
+        // 加载图书详情
+        function loadBookDetail() {
+            if (!bookId) {
+                document.getElementById('bookDetail').innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">❌</div>
+                        <div class="empty-text">图书不存在</div>
+                    </div>
+                `;
+                return;
+            }
+
+            get('/book/detail/' + bookId).then(res => {
+                const book = res.data;
+                const container = document.getElementById('bookDetail');
+
+                let html = `
+                    <div style="display: flex; gap: 30px;">
+                        <div style="width: 200px; height: 280px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; text-align: center; padding: 20px;">
+                            ${book.title}
+                        </div>
+                        <div style="flex: 1;">
+                            <h2 style="margin-bottom: 15px;">${book.title}</h2>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>作者：</strong>${book.author || '未知'}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>出版社：</strong>${book.publisher || '未知'}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>分类：</strong>${book.categoryName || '未分类'}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>ISBN：</strong>${book.isbn || '未知'}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>价格：</strong>¥${book.price || '0.00'}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>馆藏：</strong>${book.totalStock || 0} 本</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>可借：</strong><span style="color: ${book.availableStock > 0 ? '#67c23a' : '#f56c6c'}; font-weight: bold;">${book.availableStock || 0} 本</span></p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>评分：</strong>${generateStars(book.rating)}</p>
+                            <p style="margin-bottom: 10px; color: #606266;"><strong>位置：</strong>${book.location || '未知'}</p>
+                            <div style="margin-top: 20px;">
+                                <button class="btn btn-primary" onclick="borrowBook()" ${book.availableStock > 0 ? '' : 'disabled style="opacity: 0.5; cursor: not-allowed;"'}>
+                                    ${book.availableStock > 0 ? '立即借阅' : '暂无库存'}
+                                </button>
+                                <button class="btn btn-warning" onclick="appointBook()" style="margin-left: 10px;">预约</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 30px;">
+                        <h3 style="margin-bottom: 15px;">图书简介</h3>
+                        <p style="color: #606266; line-height: 1.8;">${book.description || '暂无简介'}</p>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            }).catch(() => {
+                document.getElementById('bookDetail').innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">❌</div>
+                        <div class="empty-text">加载失败</div>
+                    </div>
+                `;
+            });
+        }
+
+        // 借阅图书
+        function borrowBook() {
+            const formData = new FormData();
+            formData.append('bookId', bookId);
+
+            const xhr = new XMLHttpRequest();
+            xhr.withCredentials = true;
+            xhr.open('POST', API_BASE + '/borrow/borrowBook', true);
+
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) {
+                    try {
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.code === 200) {
+                            showMessage('借阅成功', 'success');
+                            setTimeout(() => {
+                                loadBookDetail();
+                            }, 500);
+                        } else {
+                            showMessage(response.message || '借阅失败', 'error');
+                        }
+                    } catch (e) {
+                        showMessage('借阅失败，请重试', 'error');
+                    }
+                }
+            };
+
+            xhr.send(formData);
+        }
+
+        // 预约图书
+        function appointBook() {
+            const appointment = {
+                bookId: parseInt(bookId),
+                remark: '希望尽快借阅'
+            };
+
+            post('/appointment/add', appointment).then(res => {
+                showMessage('预约成功', 'success');
+            }).catch(() => {});
+        }
+
+        // 加载评论
+        function loadComments() {
+            if (!bookId) return;
+
+            get('/comment/list', { bookId: bookId }).then(res => {
+                const comments = res.data;
+                const container = document.getElementById('commentList');
+
+                if (comments && comments.length > 0) {
+                    let html = '';
+                    comments.forEach(comment => {
+                        html += `
+                            <div class="comment-item">
+                                <div class="comment-header">
+                                    <span class="comment-user">${comment.realName || comment.username}</span>
+                                    <span class="comment-time">${formatDateTime(comment.createTime)}</span>
+                                </div>
+                                <div style="margin-bottom: 8px;">${generateStars(comment.rating)}</div>
+                                <div class="comment-content">${comment.content}</div>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty">
+                            <div class="empty-icon">💬</div>
+                            <div class="empty-text">暂无评论，快来抢沙发吧~</div>
+                        </div>
+                    `;
+                }
+            }).catch(() => {
+                document.getElementById('commentList').innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">💬</div>
+                        <div class="empty-text">加载失败</div>
+                    </div>
+                `;
+            });
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadBookDetail();
+            loadComments();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.library.mapper.BorrowRecordMapper">
+
+    <resultMap id="BorrowRecordResultMap" type="com.library.entity.BorrowRecord">
+        <id property="recordId" column="record_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="bookId" column="book_id"/>
+        <result property="borrowDate" column="borrow_date"/>
+        <result property="dueDate" column="due_date"/>
+        <result property="returnDate" column="return_date"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="createTime" column="create_time"/>
+        <result property="bookTitle" column="title"/>
+        <result property="bookAuthor" column="author"/>
+        <result property="username" column="username"/>
+        <result property="realName" column="real_name"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="BorrowRecordResultMap">
+        SELECT br.*, b.title, b.author, u.username, u.real_name
+        FROM borrow_record br
+        LEFT JOIN book b ON br.book_id = b.book_id
+        LEFT JOIN sys_user u ON br.user_id = u.user_id
+        WHERE br.record_id = #{recordId}
+    </select>
+
+    <select id="selectByUserId" resultMap="BorrowRecordResultMap">
+        SELECT br.*, b.title, b.author, u.username, u.real_name
+        FROM borrow_record br
+        LEFT JOIN book b ON br.book_id = b.book_id
+        LEFT JOIN sys_user u ON br.user_id = u.user_id
+        WHERE br.user_id = #{userId}
+        <if test="status != null and status != 0">
+            AND br.status = #{status}
+        </if>
+        ORDER BY br.create_time DESC
+    </select>
+
+    <select id="selectByBookId" resultMap="BorrowRecordResultMap">
+        SELECT br.*, b.title, b.author, u.username, u.real_name
+        FROM borrow_record br
+        LEFT JOIN book b ON br.book_id = b.book_id
+        LEFT JOIN sys_user u ON br.user_id = u.user_id
+        WHERE br.book_id = #{bookId}
+        ORDER BY br.create_time DESC
+    </select>
+
+    <select id="selectPage" resultMap="BorrowRecordResultMap">
+        SELECT br.*, b.title, b.author, u.username, u.real_name
+        FROM borrow_record br
+        LEFT JOIN book b ON br.book_id = b.book_id
+        LEFT JOIN sys_user u ON br.user_id = u.user_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (b.title LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != 0">
+                AND br.status = #{status}
+            </if>
+        </where>
+        ORDER BY br.create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectCount" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM borrow_record br
+        LEFT JOIN book b ON br.book_id = b.book_id
+        LEFT JOIN sys_user u ON br.user_id = u.user_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (b.title LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != 0">
+                AND br.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <insert id="insert" parameterType="com.library.entity.BorrowRecord" useGeneratedKeys="true" keyProperty="recordId">
+        INSERT INTO borrow_record (user_id, book_id, borrow_date, due_date, status, remark)
+        VALUES (#{userId}, #{bookId}, #{borrowDate}, #{dueDate}, #{status}, #{remark})
+    </insert>
+
+    <update id="update" parameterType="com.library.entity.BorrowRecord">
+        UPDATE borrow_record
+        <set>
+            <if test="returnDate != null">return_date = #{returnDate},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE record_id = #{recordId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM borrow_record WHERE record_id = #{recordId}
+    </delete>
+
+    <select id="countBorrowingByUserId" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM borrow_record WHERE user_id = #{userId} AND status = 1
+    </select>
+
+    <update id="updateOverdueStatus">
+        UPDATE borrow_record SET status = 3
+        WHERE status = 1 AND due_date &lt; CURDATE()
+    </update>
+
+    <select id="selectBorrowStats" resultMap="BorrowRecordResultMap">
+        SELECT DATE(borrow_date) AS borrow_date, COUNT(*) AS count
+        FROM borrow_record
+        WHERE borrow_date BETWEEN #{startDate} AND #{endDate}
+        GROUP BY DATE(borrow_date)
+        ORDER BY borrow_date ASC
+    </select>
+
+</mapper>

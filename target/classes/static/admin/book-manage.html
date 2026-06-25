@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图书管理 - 图书管理系统后台</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="nav">
+            <a href="/library/admin/index.html" class="logo">📚 图书管理系统 - 管理后台</a>
+            <div class="user-info">
+                <button class="btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <span>📚 图书管理</span>
+                    <button class="btn btn-primary" onclick="openAddModal()">+ 新增图书</button>
+                </div>
+
+                <div class="search-bar">
+                    <div class="form-group">
+                        <label>搜索关键词</label>
+                        <input type="text" id="keyword" placeholder="输入书名、作者或ISBN搜索">
+                    </div>
+                    <div class="form-group" style="max-width: 200px;">
+                        <label>分类</label>
+                        <select id="categoryId">
+                            <option value="0">全部分类</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="searchBooks()">搜索</button>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>书名</th>
+                            <th>作者</th>
+                            <th>分类</th>
+                            <th>ISBN</th>
+                            <th>价格</th>
+                            <th>库存</th>
+                            <th>可借</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookList">
+                        <tr><td colspan="9" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增/编辑图书模态框 -->
+    <div class="modal" id="bookModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">新增图书</h3>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editBookId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>书名 *</label>
+                        <input type="text" id="bookTitle" placeholder="请输入书名">
+                    </div>
+                    <div class="form-group">
+                        <label>作者 *</label>
+                        <input type="text" id="bookAuthor" placeholder="请输入作者">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>分类</label>
+                        <select id="bookCategory">
+                            <option value="">请选择分类</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>ISBN</label>
+                        <input type="text" id="bookIsbn" placeholder="请输入ISBN">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>出版社</label>
+                        <input type="text" id="bookPublisher" placeholder="请输入出版社">
+                    </div>
+                    <div class="form-group">
+                        <label>价格</label>
+                        <input type="number" id="bookPrice" step="0.01" placeholder="请输入价格">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>总库存</label>
+                        <input type="number" id="bookTotalStock" placeholder="请输入总库存">
+                    </div>
+                    <div class="form-group">
+                        <label>存放位置</label>
+                        <input type="text" id="bookLocation" placeholder="请输入存放位置">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>图书简介</label>
+                    <textarea id="bookDescription" placeholder="请输入图书简介"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveBook()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化侧边栏
+        initAdminSidebar('book');
+
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // 加载分类
+        function loadCategories() {
+            get('/category/list').then(res => {
+                const categories = res.data;
+                const select1 = document.getElementById('categoryId');
+                const select2 = document.getElementById('bookCategory');
+                categories.forEach(cat => {
+                    const option1 = document.createElement('option');
+                    option1.value = cat.categoryId;
+                    option1.textContent = cat.categoryName;
+                    select1.appendChild(option1);
+
+                    const option2 = document.createElement('option');
+                    option2.value = cat.categoryId;
+                    option2.textContent = cat.categoryName;
+                    select2.appendChild(option2);
+                });
+            }).catch(() => {});
+        }
+
+        // 搜索图书
+        function searchBooks() {
+            currentPage = 1;
+            loadBooks();
+        }
+
+        // 加载图书列表
+        function loadBooks() {
+            const keyword = document.getElementById('keyword').value;
+            const categoryId = document.getElementById('categoryId').value;
+
+            get('/book/list', {
+                keyword: keyword,
+                categoryId: categoryId,
+                pageNum: currentPage,
+                pageSize: pageSize
+            }).then(res => {
+                const pageData = res.data;
+                const books = pageData.list;
+                const tbody = document.getElementById('bookList');
+
+                if (books && books.length > 0) {
+                    let html = '';
+                    books.forEach(book => {
+                        html += `
+                            <tr>
+                                <td>${book.bookId}</td>
+                                <td>${book.title}</td>
+                                <td>${book.author || '-'}</td>
+                                <td>${book.categoryName || '-'}</td>
+                                <td>${book.isbn || '-'}</td>
+                                <td>¥${book.price || '0.00'}</td>
+                                <td>${book.totalStock || 0}</td>
+                                <td><span style="color: ${book.availableStock > 0 ? '#67c23a' : '#f56c6c'};">${book.availableStock || 0}</span></td>
+                                <td>
+                                    <button class="btn btn-primary btn-small" onclick="editBook(${book.bookId})">编辑</button>
+                                    <button class="btn btn-danger btn-small" onclick="deleteBook(${book.bookId})">删除</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: #909399;">暂无数据</td></tr>';
+                }
+
+                // 渲染分页
+                renderPagination('pagination', currentPage, pageData.totalPages, pageData.total, 'goToPage');
+            }).catch(() => {
+                document.getElementById('bookList').innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 跳转到指定页
+        function goToPage(page) {
+            currentPage = page;
+            loadBooks();
+        }
+
+        // 打开新增模态框
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent = '新增图书';
+            document.getElementById('editBookId').value = '';
+            document.getElementById('bookTitle').value = '';
+            document.getElementById('bookAuthor').value = '';
+            document.getElementById('bookCategory').value = '';
+            document.getElementById('bookIsbn').value = '';
+            document.getElementById('bookPublisher').value = '';
+            document.getElementById('bookPrice').value = '';
+            document.getElementById('bookTotalStock').value = '';
+            document.getElementById('bookLocation').value = '';
+            document.getElementById('bookDescription').value = '';
+            document.getElementById('bookModal').classList.add('show');
+        }
+
+        // 编辑图书
+        function editBook(bookId) {
+            get('/book/detail/' + bookId).then(res => {
+                const book = res.data;
+                document.getElementById('modalTitle').textContent = '编辑图书';
+                document.getElementById('editBookId').value = book.bookId;
+                document.getElementById('bookTitle').value = book.title;
+                document.getElementById('bookAuthor').value = book.author || '';
+                document.getElementById('bookCategory').value = book.categoryId || '';
+                document.getElementById('bookIsbn').value = book.isbn || '';
+                document.getElementById('bookPublisher').value = book.publisher || '';
+                document.getElementById('bookPrice').value = book.price || '';
+                document.getElementById('bookTotalStock').value = book.totalStock || 0;
+                document.getElementById('bookLocation').value = book.location || '';
+                document.getElementById('bookDescription').value = book.description || '';
+                document.getElementById('bookModal').classList.add('show');
+            }).catch(() => {});
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('bookModal').classList.remove('show');
+        }
+
+        // 保存图书
+        function saveBook() {
+            const bookId = document.getElementById('editBookId').value;
+            const title = document.getElementById('bookTitle').value;
+            const author = document.getElementById('bookAuthor').value;
+            const categoryId = document.getElementById('bookCategory').value;
+            const isbn = document.getElementById('bookIsbn').value;
+            const publisher = document.getElementById('bookPublisher').value;
+            const price = document.getElementById('bookPrice').value;
+            const totalStock = document.getElementById('bookTotalStock').value;
+            const location = document.getElementById('bookLocation').value;
+            const description = document.getElementById('bookDescription').value;
+
+            if (!title || !author) {
+                showMessage('请填写书名和作者', 'error');
+                return;
+            }
+
+            const bookData = {
+                title: title,
+                author: author,
+                categoryId: categoryId ? parseInt(categoryId) : null,
+                isbn: isbn,
+                publisher: publisher,
+                price: price ? parseFloat(price) : null,
+                totalStock: totalStock ? parseInt(totalStock) : 0,
+                availableStock: totalStock ? parseInt(totalStock) : 0,
+                location: location,
+                description: description
+            };
+
+            let url = '/book/add';
+            if (bookId) {
+                bookData.bookId = parseInt(bookId);
+                url = '/book/update';
+            }
+
+            post(url, bookData).then(res => {
+                showMessage(bookId ? '修改成功' : '添加成功', 'success');
+                closeModal();
+                loadBooks();
+            }).catch(() => {});
+        }
+
+        // 删除图书
+        function deleteBook(bookId) {
+            if (!confirm('确定要删除这本图书吗？删除后不可恢复！')) return;
+
+            post('/book/delete/' + bookId).then(res => {
+                showMessage('删除成功', 'success');
+                loadBooks();
+            }).catch(() => {});
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCategories();
+            loadBooks();
+        });
+    </script>
+</body>
+</html>

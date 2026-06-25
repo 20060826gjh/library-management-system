@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.library.mapper.AppointmentMapper">
+
+    <resultMap id="AppointmentResultMap" type="com.library.entity.Appointment">
+        <id property="appointId" column="appoint_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="bookId" column="book_id"/>
+        <result property="appointTime" column="appoint_time"/>
+        <result property="notifyStatus" column="notify_status"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="bookTitle" column="title"/>
+        <result property="bookAuthor" column="author"/>
+        <result property="username" column="username"/>
+        <result property="realName" column="real_name"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="AppointmentResultMap">
+        SELECT a.*, b.title, b.author, u.username, u.real_name
+        FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        WHERE a.appoint_id = #{appointId}
+    </select>
+
+    <select id="selectByUserId" resultMap="AppointmentResultMap">
+        SELECT a.*, b.title, b.author, u.username, u.real_name
+        FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        WHERE a.user_id = #{userId}
+        ORDER BY a.appoint_time DESC
+    </select>
+
+    <select id="selectByBookId" resultMap="AppointmentResultMap">
+        SELECT a.*, b.title, b.author, u.username, u.real_name
+        FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        WHERE a.book_id = #{bookId} AND a.status = 1
+        ORDER BY a.appoint_time ASC
+    </select>
+
+    <select id="selectPage" resultMap="AppointmentResultMap">
+        SELECT a.*, b.title, b.author, u.username, u.real_name
+        FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (b.title LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != 0">
+                AND a.status = #{status}
+            </if>
+        </where>
+        ORDER BY a.appoint_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectCount" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (b.title LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != 0">
+                AND a.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <insert id="insert" parameterType="com.library.entity.Appointment" useGeneratedKeys="true" keyProperty="appointId">
+        INSERT INTO appointment (user_id, book_id, status, remark)
+        VALUES (#{userId}, #{bookId}, #{status}, #{remark})
+    </insert>
+
+    <update id="update" parameterType="com.library.entity.Appointment">
+        UPDATE appointment
+        <set>
+            <if test="notifyStatus != null">notify_status = #{notifyStatus},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE appoint_id = #{appointId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM appointment WHERE appoint_id = #{appointId}
+    </delete>
+
+    <select id="selectFirstPendingByBookId" resultMap="AppointmentResultMap">
+        SELECT a.*, b.title, b.author, u.username, u.real_name
+        FROM appointment a
+        LEFT JOIN book b ON a.book_id = b.book_id
+        LEFT JOIN sys_user u ON a.user_id = u.user_id
+        WHERE a.book_id = #{bookId} AND a.status = 1
+        ORDER BY a.appoint_time ASC
+        LIMIT 1
+    </select>
+
+</mapper>

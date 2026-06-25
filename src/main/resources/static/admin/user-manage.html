@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - 图书管理系统后台</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="nav">
+            <a href="/library/admin/index.html" class="logo">📚 图书管理系统 - 管理后台</a>
+            <div class="user-info">
+                <button class="btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <span>👥 用户管理</span>
+                    <button class="btn btn-primary" onclick="openAddModal()">+ 新增用户</button>
+                </div>
+
+                <div class="search-bar">
+                    <div class="form-group">
+                        <label>搜索关键词</label>
+                        <input type="text" id="keyword" placeholder="输入用户名或姓名搜索">
+                    </div>
+                    <button class="btn btn-primary" onclick="searchUsers()">搜索</button>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>真实姓名</th>
+                            <th>邮箱</th>
+                            <th>手机号</th>
+                            <th>角色</th>
+                            <th>状态</th>
+                            <th>注册时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userList">
+                        <tr><td colspan="9" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增/编辑用户模态框 -->
+    <div class="modal" id="userModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">新增用户</h3>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editUserId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>用户名 *</label>
+                        <input type="text" id="userUsername" placeholder="请输入用户名">
+                    </div>
+                    <div class="form-group">
+                        <label>密码 *</label>
+                        <input type="password" id="userPassword" placeholder="请输入密码">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>真实姓名</label>
+                        <input type="text" id="userRealName" placeholder="请输入真实姓名">
+                    </div>
+                    <div class="form-group">
+                        <label>角色</label>
+                        <select id="userRole">
+                            <option value="2">普通用户</option>
+                            <option value="1">管理员</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>邮箱</label>
+                        <input type="email" id="userEmail" placeholder="请输入邮箱">
+                    </div>
+                    <div class="form-group">
+                        <label>手机号</label>
+                        <input type="tel" id="userPhone" placeholder="请输入手机号">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>状态</label>
+                    <select id="userStatus">
+                        <option value="1">正常</option>
+                        <option value="0">禁用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveUser()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化侧边栏
+        initAdminSidebar('user');
+
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // 搜索用户
+        function searchUsers() {
+            currentPage = 1;
+            loadUsers();
+        }
+
+        // 加载用户列表
+        function loadUsers() {
+            const keyword = document.getElementById('keyword').value;
+
+            get('/user/list', {
+                keyword: keyword,
+                pageNum: currentPage,
+                pageSize: pageSize
+            }).then(res => {
+                const pageData = res.data;
+                const users = pageData.list;
+                const tbody = document.getElementById('userList');
+
+                if (users && users.length > 0) {
+                    let html = '';
+                    users.forEach(user => {
+                        html += `
+                            <tr>
+                                <td>${user.userId}</td>
+                                <td>${user.username}</td>
+                                <td>${user.realName || '-'}</td>
+                                <td>${user.email || '-'}</td>
+                                <td>${user.phone || '-'}</td>
+                                <td><span class="status-tag ${user.role === 1 ? 'status-warning' : 'status-info'}">${getRoleText(user.role)}</span></td>
+                                <td><span class="status-tag ${getUserStatusClass(user.status)}">${getUserStatusText(user.status)}</span></td>
+                                <td>${formatDate(user.createTime)}</td>
+                                <td>
+                                    <button class="btn btn-primary btn-small" onclick="editUser(${user.userId})">编辑</button>
+                                    <button class="btn btn-danger btn-small" onclick="deleteUser(${user.userId})">删除</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: #909399;">暂无数据</td></tr>';
+                }
+
+                // 渲染分页
+                renderPagination('pagination', currentPage, pageData.totalPages, pageData.total, 'goToPage');
+            }).catch(() => {
+                document.getElementById('userList').innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 跳转到指定页
+        function goToPage(page) {
+            currentPage = page;
+            loadUsers();
+        }
+
+        // 打开新增模态框
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent = '新增用户';
+            document.getElementById('editUserId').value = '';
+            document.getElementById('userUsername').value = '';
+            document.getElementById('userPassword').value = '';
+            document.getElementById('userRealName').value = '';
+            document.getElementById('userRole').value = '2';
+            document.getElementById('userEmail').value = '';
+            document.getElementById('userPhone').value = '';
+            document.getElementById('userStatus').value = '1';
+            document.getElementById('userPassword').disabled = false;
+            document.getElementById('userModal').classList.add('show');
+        }
+
+        // 编辑用户
+        function editUser(userId) {
+            get('/user/' + userId).then(res => {
+                const user = res.data;
+                document.getElementById('modalTitle').textContent = '编辑用户';
+                document.getElementById('editUserId').value = user.userId;
+                document.getElementById('userUsername').value = user.username;
+                document.getElementById('userPassword').value = '';
+                document.getElementById('userPassword').disabled = true;
+                document.getElementById('userRealName').value = user.realName || '';
+                document.getElementById('userRole').value = user.role;
+                document.getElementById('userEmail').value = user.email || '';
+                document.getElementById('userPhone').value = user.phone || '';
+                document.getElementById('userStatus').value = user.status;
+                document.getElementById('userModal').classList.add('show');
+            }).catch(() => {});
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('userModal').classList.remove('show');
+        }
+
+        // 保存用户
+        function saveUser() {
+            const userId = document.getElementById('editUserId').value;
+            const username = document.getElementById('userUsername').value;
+            const password = document.getElementById('userPassword').value;
+            const realName = document.getElementById('userRealName').value;
+            const role = document.getElementById('userRole').value;
+            const email = document.getElementById('userEmail').value;
+            const phone = document.getElementById('userPhone').value;
+            const status = document.getElementById('userStatus').value;
+
+            if (!username) {
+                showMessage('请填写用户名', 'error');
+                return;
+            }
+
+            if (!userId && !password) {
+                showMessage('请填写密码', 'error');
+                return;
+            }
+
+            const userData = {
+                username: username,
+                realName: realName,
+                role: parseInt(role),
+                email: email,
+                phone: phone,
+                status: parseInt(status)
+            };
+
+            if (!userId) {
+                userData.password = password;
+            }
+
+            let url = '/user/add';
+            if (userId) {
+                userData.userId = parseInt(userId);
+                url = '/user/update';
+            }
+
+            post(url, userData).then(res => {
+                showMessage(userId ? '修改成功' : '添加成功', 'success');
+                closeModal();
+                loadUsers();
+            }).catch(() => {});
+        }
+
+        // 删除用户
+        function deleteUser(userId) {
+            if (!confirm('确定要删除这个用户吗？删除后不可恢复！')) return;
+
+            post('/user/delete/' + userId).then(res => {
+                showMessage('删除成功', 'success');
+                loadUsers();
+            }).catch(() => {});
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUsers();
+        });
+    </script>
+</body>
+</html>

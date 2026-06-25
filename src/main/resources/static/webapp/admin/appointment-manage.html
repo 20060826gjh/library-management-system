@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>预约管理 - 图书管理系统后台</title>
+    <link rel="stylesheet" href="/library/static/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="nav">
+            <a href="/library/admin/index.html" class="logo">📚 图书管理系统 - 管理后台</a>
+            <div class="user-info">
+                <button class="btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <span>📅 预约管理</span>
+                </div>
+
+                <div class="search-bar">
+                    <div class="form-group">
+                        <label>搜索关键词</label>
+                        <input type="text" id="keyword" placeholder="输入书名或用户名搜索">
+                    </div>
+                    <div class="form-group" style="max-width: 150px;">
+                        <label>状态</label>
+                        <select id="status">
+                            <option value="0">全部</option>
+                            <option value="1">待处理</option>
+                            <option value="2">已完成</option>
+                            <option value="3">已取消</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="searchAppointments()">搜索</button>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>图书名称</th>
+                            <th>预约用户</th>
+                            <th>预约时间</th>
+                            <th>通知状态</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="appointmentList">
+                        <tr><td colspan="7" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/static/js/common.js"></script>
+    <script>
+        // 初始化侧边栏
+        initAdminSidebar('appointment');
+
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // 搜索预约
+        function searchAppointments() {
+            currentPage = 1;
+            loadAppointments();
+        }
+
+        // 加载预约列表
+        function loadAppointments() {
+            const keyword = document.getElementById('keyword').value;
+            const status = document.getElementById('status').value;
+
+            get('/appointment/list', {
+                keyword: keyword,
+                status: status,
+                pageNum: currentPage,
+                pageSize: pageSize
+            }).then(res => {
+                const pageData = res.data;
+                const appointments = pageData.list;
+                const tbody = document.getElementById('appointmentList');
+
+                if (appointments && appointments.length > 0) {
+                    let html = '';
+                    appointments.forEach(app => {
+                        html += `
+                            <tr>
+                                <td>${app.appointId}</td>
+                                <td>${app.bookTitle || '未知图书'}</td>
+                                <td>${app.username || '未知用户'}</td>
+                                <td>${formatDateTime(app.appointTime)}</td>
+                                <td>${app.notifyStatus === 1 ? '已通知' : '未通知'}</td>
+                                <td><span class="status-tag ${getAppointStatusClass(app.status)}">${getAppointStatusText(app.status)}</span></td>
+                                <td>
+                                    ${app.status === 1 ? `<button class="btn btn-success btn-small" onclick="completeAppointment(${app.appointId})">完成</button>` : '-'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #909399;">暂无数据</td></tr>';
+                }
+
+                // 渲染分页
+                renderPagination('pagination', currentPage, pageData.totalPages, pageData.total, 'goToPage');
+            }).catch(() => {
+                document.getElementById('appointmentList').innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 跳转到指定页
+        function goToPage(page) {
+            currentPage = page;
+            loadAppointments();
+        }
+
+        // 完成预约
+        function completeAppointment(appointId) {
+            if (!confirm('确定要标记这个预约为已完成吗？')) return;
+
+            const appointment = {
+                appointId: appointId,
+                status: 2,
+                notifyStatus: 1
+            };
+
+            post('/appointment/update', appointment).then(res => {
+                showMessage('操作成功', 'success');
+                loadAppointments();
+            }).catch(() => {});
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAppointments();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>借阅管理 - 图书管理系统后台</title>
+    <link rel="stylesheet" href="/library/static/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="nav">
+            <a href="/library/admin/index.html" class="logo">📚 图书管理系统 - 管理后台</a>
+            <div class="user-info">
+                <button class="btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <span>📖 借阅管理</span>
+                    <button class="btn btn-warning" onclick="updateOverdue()">更新超期状态</button>
+                </div>
+
+                <div class="search-bar">
+                    <div class="form-group">
+                        <label>搜索关键词</label>
+                        <input type="text" id="keyword" placeholder="输入书名或用户名搜索">
+                    </div>
+                    <div class="form-group" style="max-width: 150px;">
+                        <label>状态</label>
+                        <select id="status">
+                            <option value="0">全部</option>
+                            <option value="1">借出中</option>
+                            <option value="2">已归还</option>
+                            <option value="3">已超期</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="searchRecords()">搜索</button>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>图书名称</th>
+                            <th>借阅用户</th>
+                            <th>借阅日期</th>
+                            <th>应还日期</th>
+                            <th>归还日期</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordList">
+                        <tr><td colspan="8" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/static/js/common.js"></script>
+    <script>
+        // 初始化侧边栏
+        initAdminSidebar('borrow');
+
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // 搜索记录
+        function searchRecords() {
+            currentPage = 1;
+            loadRecords();
+        }
+
+        // 加载借阅记录
+        function loadRecords() {
+            const keyword = document.getElementById('keyword').value;
+            const status = document.getElementById('status').value;
+
+            get('/borrow/list', {
+                keyword: keyword,
+                status: status,
+                pageNum: currentPage,
+                pageSize: pageSize
+            }).then(res => {
+                const pageData = res.data;
+                const records = pageData.list;
+                const tbody = document.getElementById('recordList');
+
+                if (records && records.length > 0) {
+                    let html = '';
+                    records.forEach(record => {
+                        html += `
+                            <tr>
+                                <td>${record.recordId}</td>
+                                <td>${record.bookTitle || '未知图书'}</td>
+                                <td>${record.username || '未知用户'}</td>
+                                <td>${formatDate(record.borrowDate)}</td>
+                                <td>${formatDate(record.dueDate)}</td>
+                                <td>${record.returnDate ? formatDate(record.returnDate) : '-'}</td>
+                                <td><span class="status-tag ${getBorrowStatusClass(record.status)}">${getBorrowStatusText(record.status)}</span></td>
+                                <td>
+                                    ${record.status === 1 || record.status === 3 ? `<button class="btn btn-success btn-small" onclick="returnBook(${record.recordId})">归还</button>` : '-'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #909399;">暂无数据</td></tr>';
+                }
+
+                // 渲染分页
+                renderPagination('pagination', currentPage, pageData.totalPages, pageData.total, 'goToPage');
+            }).catch(() => {
+                document.getElementById('recordList').innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 跳转到指定页
+        function goToPage(page) {
+            currentPage = page;
+            loadRecords();
+        }
+
+        // 归还图书
+        function returnBook(recordId) {
+            if (!confirm('确定要标记这本书为已归还吗？')) return;
+
+            post('/borrow/returnBook/' + recordId).then(res => {
+                showMessage('归还成功', 'success');
+                loadRecords();
+            }).catch(() => {});
+        }
+
+        // 更新超期状态
+        function updateOverdue() {
+            post('/borrow/updateOverdue').then(res => {
+                showMessage('更新成功，共更新了 ' + res.data + ' 条超期记录', 'success');
+                loadRecords();
+            }).catch(() => {});
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadRecords();
+        });
+    </script>
+</body>
+</html>

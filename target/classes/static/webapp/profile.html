@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 图书管理系统</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="profile-header">
+                <div class="avatar" id="userAvatar">U</div>
+                <div class="profile-info">
+                    <h3 id="userName">加载中...</h3>
+                    <p id="userEmail">加载中...</p>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <div class="tab-item active" onclick="switchTab('borrowing')">当前借阅</div>
+                <div class="tab-item" onclick="switchTab('history')">历史借阅</div>
+                <div class="tab-item" onclick="switchTab('appointment')">我的预约</div>
+                <div class="tab-item" onclick="switchTab('info')">个人信息</div>
+                <div class="tab-item" onclick="switchTab('password')">修改密码</div>
+            </div>
+
+            <!-- 当前借阅 -->
+            <div class="tab-content active" id="tab-borrowing">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>图书名称</th>
+                            <th>借阅日期</th>
+                            <th>应还日期</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="borrowingList">
+                        <tr><td colspan="5" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 历史借阅 -->
+            <div class="tab-content" id="tab-history">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>图书名称</th>
+                            <th>借阅日期</th>
+                            <th>归还日期</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyList">
+                        <tr><td colspan="4" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 我的预约 -->
+            <div class="tab-content" id="tab-appointment">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>图书名称</th>
+                            <th>预约时间</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="appointmentList">
+                        <tr><td colspan="4" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 个人信息 -->
+            <div class="tab-content" id="tab-info">
+                <div style="max-width: 500px;">
+                    <div class="form-group">
+                        <label>用户名</label>
+                        <input type="text" id="infoUsername" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>真实姓名</label>
+                        <input type="text" id="infoRealName">
+                    </div>
+                    <div class="form-group">
+                        <label>邮箱</label>
+                        <input type="email" id="infoEmail">
+                    </div>
+                    <div class="form-group">
+                        <label>手机号</label>
+                        <input type="tel" id="infoPhone">
+                    </div>
+                    <button class="btn btn-primary" onclick="updateUserInfo()">保存修改</button>
+                </div>
+            </div>
+
+            <!-- 修改密码 -->
+            <div class="tab-content" id="tab-password">
+                <div style="max-width: 500px;">
+                    <div class="form-group">
+                        <label>原密码</label>
+                        <input type="password" id="oldPassword" placeholder="请输入原密码">
+                    </div>
+                    <div class="form-group">
+                        <label>新密码</label>
+                        <input type="password" id="newPassword" placeholder="请输入新密码">
+                    </div>
+                    <div class="form-group">
+                        <label>确认新密码</label>
+                        <input type="password" id="confirmNewPassword" placeholder="请再次输入新密码">
+                    </div>
+                    <button class="btn btn-primary" onclick="changePassword()">确认修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化头部
+        initHeader();
+
+        let currentUserId = null;
+
+        // 加载用户信息
+        function loadUserInfo() {
+            get('/user/info').then(res => {
+                const user = res.data;
+                currentUserId = user.userId;
+
+                document.getElementById('userAvatar').textContent = (user.realName || user.username).charAt(0).toUpperCase();
+                document.getElementById('userName').textContent = user.realName || user.username;
+                document.getElementById('userEmail').textContent = user.email || '未设置邮箱';
+
+                document.getElementById('infoUsername').value = user.username;
+                document.getElementById('infoRealName').value = user.realName || '';
+                document.getElementById('infoEmail').value = user.email || '';
+                document.getElementById('infoPhone').value = user.phone || '';
+            }).catch(() => {});
+        }
+
+        // 切换标签页
+        function switchTab(tabName) {
+            // 切换标签样式
+            document.querySelectorAll('.tab-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // 切换内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById('tab-' + tabName).classList.add('active');
+
+            // 加载对应数据
+            if (tabName === 'borrowing') {
+                loadBorrowingList();
+            } else if (tabName === 'history') {
+                loadHistoryList();
+            } else if (tabName === 'appointment') {
+                loadAppointmentList();
+            }
+        }
+
+        // 加载当前借阅
+        function loadBorrowingList() {
+            get('/borrow/myRecords', { status: 1 }).then(res => {
+                const records = res.data;
+                const tbody = document.getElementById('borrowingList');
+
+                if (records && records.length > 0) {
+                    let html = '';
+                    records.forEach(record => {
+                        html += `
+                            <tr>
+                                <td>${record.bookTitle || '未知图书'}</td>
+                                <td>${formatDate(record.borrowDate)}</td>
+                                <td>${formatDate(record.dueDate)}</td>
+                                <td><span class="status-tag ${getBorrowStatusClass(record.status)}">${getBorrowStatusText(record.status)}</span></td>
+                                <td><button class="btn btn-success btn-small" onclick="returnBook(${record.recordId})">归还</button></td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #909399;">暂无借阅记录</td></tr>';
+                }
+            }).catch(() => {
+                document.getElementById('borrowingList').innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 加载历史借阅
+        function loadHistoryList() {
+            get('/borrow/myRecords', { status: 2 }).then(res => {
+                const records = res.data;
+                const tbody = document.getElementById('historyList');
+
+                if (records && records.length > 0) {
+                    let html = '';
+                    records.forEach(record => {
+                        html += `
+                            <tr>
+                                <td>${record.bookTitle || '未知图书'}</td>
+                                <td>${formatDate(record.borrowDate)}</td>
+                                <td>${formatDate(record.returnDate)}</td>
+                                <td><span class="status-tag ${getBorrowStatusClass(record.status)}">${getBorrowStatusText(record.status)}</span></td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: #909399;">暂无历史记录</td></tr>';
+                }
+            }).catch(() => {
+                document.getElementById('historyList').innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 加载预约列表
+        function loadAppointmentList() {
+            get('/appointment/myAppointments').then(res => {
+                const appointments = res.data;
+                const tbody = document.getElementById('appointmentList');
+
+                if (appointments && appointments.length > 0) {
+                    let html = '';
+                    appointments.forEach(app => {
+                        html += `
+                            <tr>
+                                <td>${app.bookTitle || '未知图书'}</td>
+                                <td>${formatDateTime(app.appointTime)}</td>
+                                <td><span class="status-tag ${getAppointStatusClass(app.status)}">${getAppointStatusText(app.status)}</span></td>
+                                <td>
+                                    ${app.status === 1 ? `<button class="btn btn-danger btn-small" onclick="cancelAppointment(${app.appointId})">取消</button>` : '-'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: #909399;">暂无预约记录</td></tr>';
+                }
+            }).catch(() => {
+                document.getElementById('appointmentList').innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 归还图书
+        function returnBook(recordId) {
+            if (!confirm('确定要归还这本书吗？')) return;
+
+            post('/borrow/returnBook/' + recordId).then(res => {
+                showMessage('归还成功', 'success');
+                loadBorrowingList();
+            }).catch(() => {});
+        }
+
+        // 取消预约
+        function cancelAppointment(appointId) {
+            if (!confirm('确定要取消这个预约吗？')) return;
+
+            post('/appointment/cancel/' + appointId).then(res => {
+                showMessage('取消成功', 'success');
+                loadAppointmentList();
+            }).catch(() => {});
+        }
+
+        // 更新用户信息
+        function updateUserInfo() {
+            const realName = document.getElementById('infoRealName').value;
+            const email = document.getElementById('infoEmail').value;
+            const phone = document.getElementById('infoPhone').value;
+
+            const userData = {
+                userId: currentUserId,
+                realName: realName,
+                email: email,
+                phone: phone
+            };
+
+            post('/user/update', userData).then(res => {
+                showMessage('修改成功', 'success');
+                loadUserInfo();
+            }).catch(() => {});
+        }
+
+        // 修改密码
+        function changePassword() {
+            const oldPassword = document.getElementById('oldPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+
+            if (!oldPassword || !newPassword || !confirmNewPassword) {
+                showMessage('请填写完整信息', 'error');
+                return;
+            }
+
+            if (newPassword !== confirmNewPassword) {
+                showMessage('两次输入的新密码不一致', 'error');
+                return;
+            }
+
+            if (newPassword.length < 6) {
+                showMessage('新密码长度不能少于6位', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('userId', currentUserId);
+            formData.append('oldPassword', oldPassword);
+            formData.append('newPassword', newPassword);
+
+            const xhr = new XMLHttpRequest();
+            xhr.withCredentials = true;
+            xhr.open('POST', API_BASE + '/user/changePassword', true);
+
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) {
+                    try {
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.code === 200) {
+                            showMessage('密码修改成功，请重新登录', 'success');
+                            setTimeout(() => {
+                                logout();
+                            }, 1000);
+                        } else {
+                            showMessage(response.message || '修改失败', 'error');
+                        }
+                    } catch (e) {
+                        showMessage('修改失败，请重试', 'error');
+                    }
+                }
+            };
+
+            xhr.send(formData);
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUserInfo();
+            loadBorrowingList();
+        });
+    </script>
+</body>
+</html>

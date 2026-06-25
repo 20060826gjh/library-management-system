@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页 - 图书管理系统</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <span>🔥 热门图书</span>
+                <a href="books.html" class="btn btn-primary btn-small">查看更多</a>
+            </div>
+            <div class="book-grid" id="hotBooks">
+                <div class="empty">
+                    <div class="empty-icon">📚</div>
+                    <div class="empty-text">加载中...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>📖 新书上架</span>
+            </div>
+            <div class="book-grid" id="newBooks">
+                <div class="empty">
+                    <div class="empty-icon">📚</div>
+                    <div class="empty-text">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化头部
+        initHeader();
+
+        // 加载热门图书
+        function loadHotBooks() {
+            get('/book/hot', { limit: 8 }).then(res => {
+                const books = res.data;
+                const container = document.getElementById('hotBooks');
+
+                if (books && books.length > 0) {
+                    let html = '';
+                    books.forEach(book => {
+                        html += `
+                            <div class="book-card" onclick="window.location.href='book-detail.html?id=${book.bookId}'">
+                                <div class="book-cover">${book.title}</div>
+                                <div class="book-info">
+                                    <div class="book-title">${book.title}</div>
+                                    <div class="book-author">${book.author || '未知作者'}</div>
+                                    <div class="book-stock">可借：${book.availableStock} 本</div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty">
+                            <div class="empty-icon">📚</div>
+                            <div class="empty-text">暂无图书</div>
+                        </div>
+                    `;
+                }
+            }).catch(() => {
+                document.getElementById('hotBooks').innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">📚</div>
+                        <div class="empty-text">加载失败</div>
+                    </div>
+                `;
+            });
+        }
+
+        // 加载新书
+        function loadNewBooks() {
+            get('/book/list', { pageNum: 1, pageSize: 8, orderBy: 'create_time', orderType: 'desc' }).then(res => {
+                const books = res.data.list;
+                const container = document.getElementById('newBooks');
+
+                if (books && books.length > 0) {
+                    let html = '';
+                    books.forEach(book => {
+                        html += `
+                            <div class="book-card" onclick="window.location.href='book-detail.html?id=${book.bookId}'">
+                                <div class="book-cover">${book.title}</div>
+                                <div class="book-info">
+                                    <div class="book-title">${book.title}</div>
+                                    <div class="book-author">${book.author || '未知作者'}</div>
+                                    <div class="book-stock">可借：${book.availableStock} 本</div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty">
+                            <div class="empty-icon">📚</div>
+                            <div class="empty-text">暂无图书</div>
+                        </div>
+                    `;
+                }
+            }).catch(() => {
+                document.getElementById('newBooks').innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">📚</div>
+                        <div class="empty-text">加载失败</div>
+                    </div>
+                `;
+            });
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadHotBooks();
+            loadNewBooks();
+        });
+    </script>
+</body>
+</html>

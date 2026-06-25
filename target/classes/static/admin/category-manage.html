@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分类管理 - 图书管理系统后台</title>
+    <link rel="stylesheet" href="/library/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="nav">
+            <a href="/library/admin/index.html" class="logo">📚 图书管理系统 - 管理后台</a>
+            <div class="user-info">
+                <button class="btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <span>📁 分类管理</span>
+                    <button class="btn btn-primary" onclick="openAddModal()">+ 新增分类</button>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>分类名称</th>
+                            <th>父分类</th>
+                            <th>排序</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="categoryList">
+                        <tr><td colspan="5" style="text-align: center; padding: 40px;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增/编辑分类模态框 -->
+    <div class="modal" id="categoryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">新增分类</h3>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editCategoryId">
+                <div class="form-group">
+                    <label>分类名称 *</label>
+                    <input type="text" id="categoryName" placeholder="请输入分类名称">
+                </div>
+                <div class="form-group">
+                    <label>父分类</label>
+                    <select id="parentId">
+                        <option value="0">顶级分类</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>排序</label>
+                    <input type="number" id="sortOrder" value="0" placeholder="数字越小越靠前">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveCategory()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/library/js/common.js"></script>
+    <script>
+        // 初始化侧边栏
+        initAdminSidebar('category');
+
+        // 加载分类列表
+        function loadCategories() {
+            get('/category/list').then(res => {
+                const categories = res.data;
+                const tbody = document.getElementById('categoryList');
+                const select = document.getElementById('parentId');
+
+                // 清空select
+                select.innerHTML = '<option value="0">顶级分类</option>';
+
+                if (categories && categories.length > 0) {
+                    let html = '';
+                    categories.forEach(cat => {
+                        html += `
+                            <tr>
+                                <td>${cat.categoryId}</td>
+                                <td>${cat.categoryName}</td>
+                                <td>${cat.parentId === 0 ? '顶级分类' : '父分类' + cat.parentId}</td>
+                                <td>${cat.sortOrder || 0}</td>
+                                <td>
+                                    <button class="btn btn-primary btn-small" onclick="editCategory(${cat.categoryId})">编辑</button>
+                                    <button class="btn btn-danger btn-small" onclick="deleteCategory(${cat.categoryId})">删除</button>
+                                </td>
+                            </tr>
+                        `;
+
+                        // 添加到select
+                        const option = document.createElement('option');
+                        option.value = cat.categoryId;
+                        option.textContent = cat.categoryName;
+                        select.appendChild(option);
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #909399;">暂无数据</td></tr>';
+                }
+            }).catch(() => {
+                document.getElementById('categoryList').innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #909399;">加载失败</td></tr>';
+            });
+        }
+
+        // 打开新增模态框
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent = '新增分类';
+            document.getElementById('editCategoryId').value = '';
+            document.getElementById('categoryName').value = '';
+            document.getElementById('parentId').value = '0';
+            document.getElementById('sortOrder').value = '0';
+            document.getElementById('categoryModal').classList.add('show');
+        }
+
+        // 编辑分类
+        function editCategory(categoryId) {
+            get('/category/' + categoryId).then(res => {
+                const category = res.data;
+                document.getElementById('modalTitle').textContent = '编辑分类';
+                document.getElementById('editCategoryId').value = category.categoryId;
+                document.getElementById('categoryName').value = category.categoryName;
+                document.getElementById('parentId').value = category.parentId || 0;
+                document.getElementById('sortOrder').value = category.sortOrder || 0;
+                document.getElementById('categoryModal').classList.add('show');
+            }).catch(() => {});
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('categoryModal').classList.remove('show');
+        }
+
+        // 保存分类
+        function saveCategory() {
+            const categoryId = document.getElementById('editCategoryId').value;
+            const categoryName = document.getElementById('categoryName').value;
+            const parentId = document.getElementById('parentId').value;
+            const sortOrder = document.getElementById('sortOrder').value;
+
+            if (!categoryName) {
+                showMessage('请填写分类名称', 'error');
+                return;
+            }
+
+            const categoryData = {
+                categoryName: categoryName,
+                parentId: parseInt(parentId),
+                sortOrder: parseInt(sortOrder)
+            };
+
+            let url = '/category/add';
+            if (categoryId) {
+                categoryData.categoryId = parseInt(categoryId);
+                url = '/category/update';
+            }
+
+            post(url, categoryData).then(res => {
+                showMessage(categoryId ? '修改成功' : '添加成功', 'success');
+                closeModal();
+                loadCategories();
+            }).catch(() => {});
+        }
+
+        // 删除分类
+        function deleteCategory(categoryId) {
+            if (!confirm('确定要删除这个分类吗？删除后不可恢复！')) return;
+
+            post('/category/delete/' + categoryId).then(res => {
+                showMessage('删除成功', 'success');
+                loadCategories();
+            }).catch(() => {});
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCategories();
+        });
+    </script>
+</body>
+</html>
